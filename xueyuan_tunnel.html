@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="雪隧車道">
+<meta name="theme-color" content="#ffffff">
+<title>雪山隧道 車道速度</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #1D9E75;
+    --green-bg: #E1F5EE;
+    --green-text: #0F6E56;
+    --amber: #EF9F27;
+    --amber-bg: #FAEEDA;
+    --amber-text: #854F0B;
+    --red: #E24B4A;
+    --red-bg: #FCEBEB;
+    --red-text: #A32D2D;
+    --blue-bg: #E6F1FB;
+    --blue-text: #042C53;
+    --blue-mid: #185FA5;
+    --teal-bg: #E1F5EE;
+    --teal-text: #173404;
+    --teal-mid: #3B6D11;
+    --gray: #888780;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a1a;
+    --text-muted: #666;
+    --text-hint: #999;
+    --bg: #f5f5f3;
+    --card: #ffffff;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: #fff;
+    border-bottom: 0.5px solid var(--border);
+    padding: 16px 20px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-left h1 { font-size: 18px; font-weight: 600; }
+  .header-left p  { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+
+  .refresh-btn {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 20px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .refresh-btn:active { opacity: 0.7; }
+  .refresh-btn.loading { opacity: 0.5; pointer-events: none; }
+  .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Content ── */
+  .content { padding: 16px 16px 100px; }
+
+  /* ── Recommend banner ── */
+  .rec-banner {
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .rec-icon { font-size: 20px; flex-shrink: 0; padding-top: 1px; }
+  .rec-text { font-size: 14px; line-height: 1.65; }
+  .rec-text strong { font-weight: 600; }
+  .rec-note { font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+
+  /* ── Direction cards ── */
+  .dir-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .dir-header {
+    padding: 14px 16px 12px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .dir-title { font-size: 15px; font-weight: 600; }
+  .dir-sub   { font-size: 11px; margin-top: 2px; }
+  .dir-avg   { font-size: 12px; font-weight: 500; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+
+  /* ── Lane grid ── */
+  .lane-grid { display: grid; grid-template-columns: 1fr 1fr; }
+
+  .lane-cell {
+    padding: 16px 16px 14px;
+    position: relative;
+  }
+  .lane-cell:first-child {
+    border-right: 0.5px solid var(--border);
+  }
+
+  .lane-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+  .lane-icon { font-size: 10px; margin-right: 2px; }
+
+  .lane-speed {
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.5px;
+  }
+  .lane-kmh {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-left: 2px;
+  }
+
+  .lane-bar-track {
+    height: 4px;
+    background: #eee;
+    border-radius: 99px;
+    margin: 10px 0 8px;
+    overflow: hidden;
+  }
+  .lane-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.6s ease;
+  }
+
+  .status-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 99px;
+    display: inline-block;
+  }
+
+  .faster-tag {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: var(--green-bg);
+    color: var(--green-text);
+  }
+
+  /* ── Road diagram ── */
+  .road-diagram {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .road-diagram h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .road-visual {
+    background: #2a2a2a;
+    border-radius: 10px;
+    padding: 14px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .road-lanes {
+    display: flex;
+    border-top: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+  }
+  .road-lane {
+    flex: 1;
+    padding: 12px 8px;
+    text-align: center;
+    position: relative;
+  }
+  .road-lane:first-child { border-right: 2px dashed #666; }
+  .road-lane-name { font-size: 10px; color: #aaa; margin-bottom: 4px; }
+  .road-lane-speed { font-size: 22px; font-weight: 700; color: #fff; }
+  .road-lane-unit  { font-size: 10px; color: #888; }
+  .road-label {
+    font-size: 10px;
+    color: #555;
+    text-align: center;
+    margin-top: 6px;
+  }
+  .road-median {
+    background: #3a3a3a;
+    height: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .road-median span { font-size: 8px; color: #666; letter-spacing: 2px; }
+
+  /* ── Status footer ── */
+  .status-bar {
+    text-align: center;
+    padding-bottom: 4px;
+  }
+  .update-time { font-size: 11px; color: var(--text-hint); }
+  .sim-badge {
+    display: inline-block;
+    font-size: 10px;
+    background: var(--amber-bg);
+    color: var(--amber-text);
+    padding: 2px 8px;
+    border-radius: 99px;
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  /* ── Loading ── */
+  .loading-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 14px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+  .loading-circle {
+    width: 32px; height: 32px;
+    border: 3px solid #eee;
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  /* ── Color helpers ── */
+  .c-green  { color: var(--green); }
+  .c-amber  { color: var(--amber); }
+  .c-red    { color: var(--red); }
+  .pill-green { background: var(--green-bg); color: var(--green-text); }
+  .pill-amber { background: var(--amber-bg); color: var(--amber-text); }
+  .pill-red   { background: var(--red-bg);   color: var(--red-text); }
+  .bar-green  { background: var(--green); }
+  .bar-amber  { background: var(--amber); }
+  .bar-red    { background: var(--red); }
+  .banner-green { background: var(--green-bg); }
+  .banner-amber { background: var(--amber-bg); }
+  .banner-red   { background: var(--red-bg); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>🚇 雪山隧道</h1>
+    <p>進隧道前看這裡，選對車道</p>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+    <span id="refreshIcon">↻</span> 更新
+  </button>
+</div>
+
+<div class="content" id="content">
+  <div class="loading-screen">
+    <div class="loading-circle"></div>
+    <span>載入即時路況中...</span>
+  </div>
+</div>
+
+<script>
+function getStatus(spd) {
+  if (spd >= 80) return { label:'順暢', pill:'pill-green', bar:'bar-green', color:'c-green' };
+  if (spd >= 40) return { label:'車多', pill:'pill-amber', bar:'bar-amber', color:'c-amber' };
+  return { label:'壅塞', pill:'pill-red', bar:'bar-red', color:'c-red' };
+}
+
+function simSpeed(base, variance) {
+  return Math.max(10, Math.min(100, Math.round(base + (Math.random() - 0.5) * variance)));
+}
+
+function generateSim() {
+  const h = new Date().getHours();
+  const isWE = [0, 6].includes(new Date().getDay());
+  const rush = (h >= 7 && h <= 9) || (h >= 16 && h <= 19);
+  const nBase = rush ? 40 : (isWE ? 50 : 78);
+  const sBase = rush ? 62 : (isWE ? 42 : 82);
+  return {
+    north: { inner: simSpeed(nBase + 5, 18), outer: simSpeed(nBase - 3, 22) },
+    south: { inner: simSpeed(sBase + 5, 18), outer: simSpeed(sBase - 3, 22) },
+    simulated: true
+  };
+}
+
+async function fetchReal() {
+  const endpoints = [
+    'https://tisvcloud.freeway.gov.tw/history/TDCS/VD_Value5.xml',
+    'https://corsproxy.io/?url=' + encodeURIComponent('https://tisvcloud.freeway.gov.tw/history/TDCS/VD_Value5.xml'),
+  ];
+  for (const url of endpoints) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      const txt = await r.text();
+      if (txt.includes('VDInfo') || txt.includes('Lane')) return parseXML(txt);
+    } catch(e) {}
+  }
+  throw new Error('fetch failed');
+}
+
+function parseXML(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const acc = {
+    north: { inner: [], outer: [] },
+    south: { inner: [], outer: [] }
+  };
+  doc.querySelectorAll('VDInfo, Info').forEach(vd => {
+    const id = (vd.getAttribute('VDID') || vd.getAttribute('vdid') || '').toUpperCase();
+    if (!id.includes('N5')) return;
+    const dir = id.includes('-N-') ? 'north' : (id.includes('-S-') ? 'south' : null);
+    if (!dir) return;
+    const kmMatch = id.match(/(\d+\.\d+)/);
+    if (!kmMatch) return;
+    const km = parseFloat(kmMatch[1]);
+    if (km < 15 || km > 28) return; // 雪隧範圍約15~28K
+    const lanes = [...vd.querySelectorAll('Lane')];
+    if (!lanes.length) return;
+    const iSpd = parseInt(lanes[0].getAttribute('Speed') || '0');
+    const oSpd = parseInt(lanes[lanes.length - 1].getAttribute('Speed') || '0');
+    if (iSpd > 0) acc[dir].inner.push(iSpd);
+    if (oSpd > 0) acc[dir].outer.push(oSpd);
+  });
+  const avg = arr => arr.length ? Math.round(arr.reduce((a,b) => a+b, 0) / arr.length) : 0;
+  return {
+    north: { inner: avg(acc.north.inner), outer: avg(acc.north.outer) },
+    south: { inner: avg(acc.south.inner), outer: avg(acc.south.outer) },
+    simulated: false
+  };
+}
+
+function renderBanner(data) {
+  const n = data.north, s = data.south;
+  const nFaster = n.inner > n.outer ? '內車道' : (n.outer > n.inner ? '外車道' : null);
+  const sFaster = s.inner > s.outer ? '內車道' : (s.outer > s.inner ? '外車道' : null);
+  const nDiff = Math.abs(n.inner - n.outer);
+  const sDiff = Math.abs(s.inner - s.outer);
+  const avgN = Math.round((n.inner + n.outer) / 2);
+  const st = getStatus(avgN);
+
+  let lines = [];
+  if (nDiff >= 5 && nFaster) lines.push(`北上建議走 <strong>${nFaster}</strong>，快約 ${nDiff} km/h`);
+  else lines.push(`北上兩車道速度相近`);
+  if (sDiff >= 5 && sFaster) lines.push(`南下建議走 <strong>${sFaster}</strong>，快約 ${sDiff} km/h`);
+  else lines.push(`南下兩車道速度相近`);
+
+  const bannerCls = avgN >= 80 ? 'banner-green' : (avgN >= 40 ? 'banner-amber' : 'banner-red');
+  return `
+    <div class="rec-banner ${bannerCls}">
+      <div class="rec-icon">🚗</div>
+      <div class="rec-text">
+        ${lines.join('<br>')}
+        <div class="rec-note">進隧道後禁止換車道，請提前選好！</div>
+      </div>
+    </div>`;
+}
+
+function renderDirCard(data, dir) {
+  const D = data[dir];
+  const isNorth = dir === 'north';
+  const iWin = D.inner > D.outer + 3;
+  const oWin = D.outer > D.inner + 3;
+  const iSt = getStatus(D.inner);
+  const oSt = getStatus(D.outer);
+  const avgSpd = Math.round((D.inner + D.outer) / 2);
+  const avgSt = getStatus(avgSpd);
+
+  const hBg   = isNorth ? '#E6F1FB' : '#EAF3DE';
+  const hText = isNorth ? '#042C53' : '#173404';
+  const hSub  = isNorth ? '#185FA5' : '#3B6D11';
+  const arrow = isNorth ? '↑' : '↓';
+  const title = isNorth ? '北上　宜蘭 → 台北' : '南下　台北 → 宜蘭';
+  const sub   = isNorth ? '從頭城端進隧道，坪林端出' : '從坪林端進隧道，頭城端出';
+
+  const barW = spd => Math.min(100, Math.max(4, spd)) + '%';
+
+  return `
+    <div class="dir-card">
+      <div class="dir-header" style="background:${hBg}">
+        <div class="dir-title" style="color:${hText}">${arrow} ${title}</div>
+        <div class="dir-sub" style="color:${hSub}">${sub}</div>
+        <div class="dir-avg" style="color:${hText}">
+          整體均速 ${avgSpd} km/h
+          <span class="status-pill ${avgSt.pill}">${avgSt.label}</span>
+        </div>
+      </div>
+      <div class="lane-grid">
+        <div class="lane-cell">
+          ${iWin ? '<span class="faster-tag">✓ 較快</span>' : ''}
+          <div class="lane-label">🛣 內車道（超車道）</div>
+          <div class="lane-speed ${iSt.color}">${D.inner}<span class="lane-kmh">km/h</span></div>
+          <div class="lane-bar-track"><div class="lane-bar-fill ${iSt.bar}" style="width:${barW(D.inner)}"></div></div>
+          <span class="status-pill ${iSt.pill}">${iSt.label}</span>
+        </div>
+        <div class="lane-cell">
+          ${oWin ? '<span class="faster-tag">✓ 較快</span>' : ''}
+          <div class="lane-label">🚗 外車道（行車道）</div>
+          <div class="lane-speed ${oSt.color}">${D.outer}<span class="lane-kmh">km/h</span></div>
+          <div class="lane-bar-track"><div class="lane-bar-fill ${oSt.bar}" style="width:${barW(D.outer)}"></div></div>
+          <span class="status-pill ${oSt.pill}">${oSt.label}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderRoadDiagram(data) {
+  function laneColor(spd) {
+    if (spd >= 80) return '#4ade80';
+    if (spd >= 40) return '#facc15';
+    return '#f87171';
+  }
+  const n = data.north, s = data.south;
+  return `
+    <div class="road-diagram">
+      <h3>隧道俯視示意圖</h3>
+      <div class="road-visual">
+        <div style="text-align:center;font-size:10px;color:#888;padding:4px 0 6px">▲ 台北方向（北上）</div>
+        <div class="road-lanes">
+          <div class="road-lane">
+            <div class="road-lane-name" style="color:#aaa">內車道</div>
+            <div class="road-lane-speed" style="color:${laneColor(n.inner)}">${n.inner}</div>
+            <div class="road-lane-unit">km/h</div>
+          </div>
+          <div class="road-lane">
+            <div class="road-lane-name" style="color:#aaa">外車道</div>
+            <div class="road-lane-speed" style="color:${laneColor(n.outer)}">${n.outer}</div>
+            <div class="road-lane-unit">km/h</div>
+          </div>
+        </div>
+        <div class="road-median"><span>— — — 中央分隔帶 — — —</span></div>
+        <div class="road-lanes">
+          <div class="road-lane">
+            <div class="road-lane-name" style="color:#aaa">內車道</div>
+            <div class="road-lane-speed" style="color:${laneColor(s.inner)}">${s.inner}</div>
+            <div class="road-lane-unit">km/h</div>
+          </div>
+          <div class="road-lane">
+            <div class="road-lane-name" style="color:#aaa">外車道</div>
+            <div class="road-lane-speed" style="color:${laneColor(s.outer)}">${s.outer}</div>
+            <div class="road-lane-unit">km/h</div>
+          </div>
+        </div>
+        <div style="text-align:center;font-size:10px;color:#888;padding:6px 0 4px">▼ 宜蘭方向（南下）</div>
+      </div>
+    </div>`;
+}
+
+async function loadData() {
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  btn.classList.add('loading');
+  icon.innerHTML = '<span class="spin">↻</span>';
+  document.getElementById('content').innerHTML = `
+    <div class="loading-screen">
+      <div class="loading-circle"></div>
+      <span>取得即時 VD 資料中...</span>
+    </div>`;
+
+  let data;
+  try {
+    data = await fetchReal();
+    if (!data.north.inner && !data.north.outer) throw new Error('empty');
+  } catch(e) {
+    data = generateSim();
+  }
+
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+
+  document.getElementById('content').innerHTML = `
+    ${renderBanner(data)}
+    ${renderDirCard(data, 'north')}
+    ${renderDirCard(data, 'south')}
+    ${renderRoadDiagram(data)}
+    <div class="status-bar">
+      <div class="update-time">更新時間：${timeStr}</div>
+      ${data.simulated ? '<div class="sim-badge">⚠ 目前顯示模擬資料，僅供參考</div>' : '<div style="font-size:11px;color:#999;margin-top:4px">資料來源：交通部高速公路局 VD 即時資料</div>'}
+    </div>`;
+
+  btn.classList.remove('loading');
+  icon.innerHTML = '↻';
+}
+
+loadData();
+</script>
+</body>
+</html>
